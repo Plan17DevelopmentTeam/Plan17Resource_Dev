@@ -3,7 +3,6 @@ using Nebula.Patches;
 using Plana.Core;
 using Plana.Roles.Crewmate;
 using Plana.Roles.Modifier;
-using Sentry;
 using Virial.Helpers;
 using GUI = Nebula.Modules.GUIWidget.NebulaGUIWidgetEngine;
 using Vector2 = UnityEngine.Vector2;
