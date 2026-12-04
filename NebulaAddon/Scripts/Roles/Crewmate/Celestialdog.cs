@@ -24,9 +24,13 @@ public class Celestialdog : DefinedRoleTemplate, HasCitation, DefinedRole, Defin
 
     static public Celestialdog MyRole = new Celestialdog();
     bool IAssignableDocument.HasTips => true;
+    static internal Celestialdog.Instance? ResolveInstance(GamePlayer player)
+        => player.Role is Celestialdog.Instance instance ? instance
+            : player.Role is Trainee.Instance trainee && trainee.ExtendedRoleInstance is Celestialdog.Instance extended ? extended
+            : null;
     public static RemoteProcess<(GamePlayer, int,bool)> UpdateCdogArgumentRPC = new("UpdateCdogArgumentRPC", (m, _) =>
     {
-        if (m.Item1.Role is Celestialdog.Instance ins)
+        if (ResolveInstance(m.Item1) is Celestialdog.Instance ins)
         {
             ins.leftKill = m.Item2;
             ins.addedKill = m.Item3;
@@ -212,14 +216,13 @@ public class Celestialdog : DefinedRoleTemplate, HasCitation, DefinedRole, Defin
             var player = GamePlayer.GetPlayer(message.playerId);
             if (player == null) return;
 
-            var role = player.Role;
-            if (role is Celestialdog.Instance instance)
-            {
-                if (message.enter)
-                    instance.EnterDogState();
-                else
-                    instance.ExitDogState();
-            }
+            var instance = ResolveInstance(player);
+            if (instance == null) return;
+
+            if (message.enter)
+                instance.EnterDogState();
+            else
+                instance.ExitDogState();
         }
         );
         public class DogState : EquipableAbility,IGameOperator
