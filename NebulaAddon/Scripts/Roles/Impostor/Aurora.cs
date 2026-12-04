@@ -4,7 +4,6 @@ using Plana.Roles.Crewmate;
 using Plana.Roles.Neutral;
 using UnityEngine;
 using UnityEngine.Rendering;
-using static Sentry.MeasurementUnit;
 using static UnityEngine.UI.GridLayoutGroup;
 
 namespace Plana.Roles.Impostor;
