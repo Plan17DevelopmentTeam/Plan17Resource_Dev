@@ -121,8 +121,28 @@ public class Crow : DefinedRoleTemplate, DefinedRole,HasCitation,DefinedAssignab
         }
         static SpriteRenderer? renderer;
         static bool OutAlpha;
+        static internal void HideEffect()
+        {
+            OutAlpha = false;
+            progressing = 0f;
+            if (renderer == null)
+            {
+                return;
+            }
+            renderer.color = new UnityEngine.Color(1f, 1f, 1f, 1f);
+            renderer.gameObject.SetActive(false);
+        }
         RemoteProcess<bool> SkillRpc = new RemoteProcess<bool>("CrowSkill", delegate (bool message,bool _)
         {
+            if (!message)
+            {
+                HideEffect();
+                if (GamePlayer.LocalPlayer != null && !GamePlayer.LocalPlayer.IsDead && GamePlayer.LocalPlayer.Role is not Crow.Instance)
+                {
+                    AmongUsLLImpl.SoundManagerInstance.PlaySound(PatchManager.GetSound("crowEnvelopingOver"), false, 1f);
+                }
+                return;
+            }
             if (GamePlayer.LocalPlayer == null||GamePlayer.LocalPlayer.IsDead)
             {
                 return;
@@ -166,10 +186,6 @@ public class Crow : DefinedRoleTemplate, DefinedRole,HasCitation,DefinedAssignab
                 OutAlpha = true;
                 progressing = 0f;
             }*/
-            if (!message)
-            {
-                AmongUsLLImpl.SoundManagerInstance.PlaySound(PatchManager.GetSound("crowEnvelopingOver"), false, 1f);
-            }
             renderer.gameObject.SetActive(message);
             /*NebulaGameManager instance = NebulaGameManager.Instance;
             if (instance != null)
@@ -193,7 +209,16 @@ public class Crow : DefinedRoleTemplate, DefinedRole,HasCitation,DefinedAssignab
         static float progressing;
         void Update(GameUpdateEvent ev)
         {
-            if (renderer!=null&&OutAlpha)
+            if (renderer == null)
+            {
+                return;
+            }
+            if (GamePlayer.LocalPlayer is { IsDead: true })
+            {
+                HideEffect();
+                return;
+            }
+            if (OutAlpha)
             {
                 if (progressing>=2f)
                 {
@@ -254,6 +279,10 @@ public class Crow : DefinedRoleTemplate, DefinedRole,HasCitation,DefinedAssignab
                     {
                         SkillRpc.Invoke(false);
                     }
+                    if (ev.Player == GamePlayer.LocalPlayer)
+                    {
+                        HideEffect();
+                    }
                 }, this);
                 GameOperatorManager.Instance?.RegisterOnReleased(() =>
                 {
@@ -261,6 +290,7 @@ public class Crow : DefinedRoleTemplate, DefinedRole,HasCitation,DefinedAssignab
                     {
                         SkillRpc.Invoke(false);
                     }
+                    HideEffect();
                 }, skillButton);
                 skillButton.EffectTimer = NebulaAPI.Modules.Timer(this, skilltimeOption);
                 skillButton.CoolDownTimer = NebulaAPI.Modules.Timer(this, CoolDownOption).SetAsAbilityTimer().Start();
