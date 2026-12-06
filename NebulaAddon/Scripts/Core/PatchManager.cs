@@ -3469,9 +3469,9 @@ public class PatchManager
             SetNebulaWidget();
             SetKeyBindingWidget();
 
-            //タブを追加する
+            var tabTemplate = tabs[Math.Min(1, tabs.Count - 1)];
 
-            tabs[^1] = (GameObject.Instantiate(tabs[1], null));
+            tabs.Add(GameObject.Instantiate(tabTemplate, null));
             var nebulaButton = tabs[^1];
             nebulaButton.gameObject.name = "NebulaButton";
             nebulaButton.transform.SetParent(tabs[0].transform.parent);
@@ -3481,7 +3481,7 @@ public class PatchManager
             textObj.GetComponent<TextTranslatorTMP>().enabled = false;
             textObj.GetComponent<TMPro.TMP_Text>().text = "NoS";
 
-            tabs.Add((GameObject.Instantiate(tabs[1], null)));
+            tabs.Add(GameObject.Instantiate(tabTemplate, null));
             var keyBindingTabButton = tabs[^1];
             keyBindingTabButton.gameObject.name = "KeyBindingButton";
             keyBindingTabButton.transform.SetParent(tabs[0].transform.parent);
@@ -3499,10 +3499,10 @@ public class PatchManager
             ));
 
             float y = tabs[0].transform.localPosition.y, z = tabs[0].transform.localPosition.z;
-            if (tabs.Count == 4)
-                for (int i = 0; i < 3; i++) tabs[i].transform.localPosition = new Vector3(1.7f * (float)(i - 1), y, z);
-            else if (tabs.Count == 5)
-                for (int i = 0; i < 4; i++) tabs[i].transform.localPosition = new Vector3(1.62f * ((float)i - 1.5f), y, z);
+            var visibleTabs = tabs.Where(t => t.gameObject.activeSelf).ToArray();
+            int n = visibleTabs.Length;
+            float spacing = n <= 3 ? 1.7f : 6.48f / n;
+            for (int i = 0; i < n; i++) visibleTabs[i].transform.localPosition = new Vector3(spacing * (i - (n - 1) * 0.5f), y, z);
 
             __instance.Tabs = new Il2CppReferenceArray<TabGroup>(tabs.ToArray());
         }
