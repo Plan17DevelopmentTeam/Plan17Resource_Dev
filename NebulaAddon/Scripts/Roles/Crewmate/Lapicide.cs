@@ -16,7 +16,7 @@ public class Lapicide : DefinedSingleAbilityRoleTemplate<Lapicide.Ability>, HasC
     public override Ability CreateAbility(GamePlayer player, int[] arguments) => new Ability(player, arguments.GetAsBool(0), arguments.Get(1, MeetingSkillCount));
     static public Lapicide MyRole = new Lapicide();
     bool IAssignableDocument.HasTips => true;
-    public static RemoteProcess<(GamePlayer, int)> UpdateCWArguments = new("UpdateCWArgumentsRPC", (m, _) =>
+    public static RemoteProcess<(GamePlayer, int)> UpdateLaArguments = new("UpdateLaArgumentsRPC", (m, _) =>
     {
         if (m.Item1.TryGetAbility<Ability>(out var a))
         {
@@ -288,7 +288,7 @@ public class Lapicide : DefinedSingleAbilityRoleTemplate<Lapicide.Ability>, HasC
                     }
                     initialSkillCount--;
                     meetingCount--;
-                    UpdateCWArguments.Invoke((MyPlayer, initialSkillCount));
+                    UpdateLaArguments.Invoke((MyPlayer, initialSkillCount));
                     if (!deadplayers.Contains(selectedDeadPlayer.PlayerId))
                     {
                         deadplayers.Add(selectedDeadPlayer.PlayerId);
