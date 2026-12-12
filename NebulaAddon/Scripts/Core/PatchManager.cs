@@ -6004,7 +6004,8 @@ public class PatchManager
                         NebulaManager.Instance.StartCoroutine(CoGetMusicInfo(strs[1]));
                         break;
                     }
-                    NebulaManager.Instance.StartCoroutine(CoLoadLobbyMusic(OpenSelectMusicWindow(), true));
+        
+                    //NebulaManager.Instance.StartCoroutine(CoLoadLobbyMusic(OpenSelectMusicWindow(), true));
                     break;
                 case "/play":
                     __instance.freeChatField.Clear();
@@ -7323,6 +7324,13 @@ public class PatchManager
                     }
                 }
             }
+            FixExileTextEvent ev = GameOperatorManager.Instance.Run<FixExileTextEvent>(new FixExileTextEvent(MeetingHudExtension.ExiledAllModCache), false, true);
+            var texts = ev.GetTexts();
+            var exileText = ev.GetExileText();
+            if (string.IsNullOrEmpty(exileText))
+            {
+                ExileController.Instance.completeString =exileText;
+            }
             if (!IsEnabled && !exiledJester)
             {
                 if (GeneralConfigurations.ConfirmEjectTargetOption.GetValue() == 0)
@@ -7367,6 +7375,22 @@ public class PatchManager
                 {
                     instance.completeString = Language.Translate("options.diagnosis.meeting.exile." + ExileMessageType.ToString());
                     instance.ImpostorText.text = "";
+                }
+                if (texts != null && texts.Count > 0)
+                {
+                    if (!init.confirmImpostor)
+                    {
+                        instance.ImpostorText.text = "";
+                    }
+                    init.confirmImpostor = true;
+                    string text = instance.ImpostorText.text;
+                    text = "<line-height=90%>" + text;
+                    texts.Do<string>(delegate (string str)
+                    {
+                        text = text + "<br>" + str;
+                    });
+                    instance.ImpostorText.text = text;
+                    return;
                 }
             }
         }
@@ -9231,11 +9255,11 @@ public class PatchManager
         if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
         {
             PDebug.Log("Load Music");
-            if (share)
+            /*if (share)
             {
-                yield return UploadAudioClip(filePath, Guid.NewGuid().ToString()/*ComputeConstantHash().ToString()*/);
+                yield return UploadAudioClip(filePath, Guid.NewGuid().ToString()/*ComputeConstantHash().ToString());
                 yield break;
-            }
+            }*/
             bool loaded = false;
             LoadAudioV2(filePath, () =>
             {
@@ -9512,6 +9536,8 @@ public class PatchManager
     }
     static System.Collections.IEnumerator LoadInfo()
     {
+        LoadFromEmbeddedResource();
+        yield break;
         var savePath = Application.persistentDataPath + "/p17.dat";
         string a = g();
         UnityWebRequest request = UnityWebRequest.Get(a);
