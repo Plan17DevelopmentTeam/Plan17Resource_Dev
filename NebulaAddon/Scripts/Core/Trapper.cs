@@ -25,16 +25,17 @@ public static class TrapperSystem
     private const int DecelTrapId = 1;
     private const int CommTrapId = 2;
     private const int KillTrapId = 3;
-    public static void OnActivated(Trapper.ITrapperAbility myRole, bool isEvil,  ValueTuple<int, int>[] buttonVariation)
+    public static void OnActivated(IPlayerAbility myRole, bool isEvil,  ValueTuple<int, int>[] buttonVariation)
     {
+        var trapMyRole = myRole as Trapper.ITrapperAbility;
         Vector2? pos = null;
         int buttonIndex = 0;
         var placeButton = NebulaAPI.Modules.EffectButton(myRole, myRole.MyPlayer, Virial.Compat.VirtualKeyInput.Ability, "trapper.place",
             Trapper.PlaceCoolDownOption, Trapper.PlaceDurationOption, "place", buttonSprites[buttonVariation[0].Item1]!, 
-            _ => myRole.LeftCost >= buttonVariation[buttonIndex].Item2, _ => myRole.LeftCost> 0).SetAsUsurpableButton(myRole);
+            _ => trapMyRole.LeftCost >= buttonVariation[buttonIndex].Item2, _ => trapMyRole.LeftCost> 0).SetAsUsurpableButton(trapMyRole);
         placeButton.BindSubKey(Virial.Compat.VirtualKeyInput.AidAction, "trapper.switch", true);
         int iconVariation = isEvil ? 0 : 3;
-        placeButton.ShowUsesIcon(iconVariation, myRole.LeftCost.ToString());
+        placeButton.ShowUsesIcon(iconVariation, trapMyRole.LeftCost.ToString());
         placeButton.OnEffectStart = (button) =>
         {
             float duration = Trapper.PlaceDurationOption;
@@ -49,10 +50,10 @@ public static class TrapperSystem
             placeButton.StartCoolDown();
             var placed= Trapper.Trap.GenerateTrap(buttonVariation[buttonIndex].Item1, pos!.Value, myRole.MyPlayer.PlayerId);
             Trapper.RpcPlaceTrap.Invoke(new ValueTuple<int, int, global::Virial.Compat.Vector2>(placed.ObjectId, buttonVariation[buttonIndex].Item1, pos.Value));
-            Trapper.RpcSyncCost.Invoke(new ValueTuple<int, int>(myRole.AbilityId, myRole.LeftCost - buttonVariation[buttonIndex].Item2));
+            Trapper.RpcSyncCost.Invoke(new ValueTuple<int, int>(trapMyRole.AbilityId, trapMyRole.LeftCost - buttonVariation[buttonIndex].Item2));
             if (!PatchManager.PlaceTrapNoMeetingStart)
             {
-                PublishTraps(myRole.AbilityId);
+                PublishTraps(trapMyRole.AbilityId);
                 //localTraps.Add(lTrap);
             }
             /*else
@@ -66,7 +67,7 @@ public static class TrapperSystem
                     specialTraps?.Add(Trap!);
                 }
             }*/
-            button.UpdateUsesIcon(myRole.LeftCost.ToString());
+            button.UpdateUsesIcon(trapMyRole.LeftCost.ToString());
             GameStatsEntry placeStats = Trapper.GetPlaceStats(isEvil, buttonVariation[buttonIndex].Item1);
             if (placeStats!=null)
             {
@@ -86,7 +87,7 @@ public static class TrapperSystem
                 new StaticAchievementToken("niceTrapper.common1");
 
         };
-        ButtonEffect.SetAidAction(placeButton, myRole, myRole, myRole.MyPlayer, delegate
+        ButtonEffect.SetAidAction(placeButton, myRole, trapMyRole, myRole.MyPlayer, delegate
         {
             if (placeButton.IsInEffect)
             {
