@@ -46,25 +46,26 @@ public static class TrapperSystem
         placeButton.OnEffectEnd = (button) => 
         {
             NebulaGameManager.Instance?.RpcDoGameAction(myRole.MyPlayer, myRole.MyPlayer.Position, myRole.MyPlayer.IsImpostor ? Trapper.EvilTrapPlacementAction : Trapper.NiceTrapPlacementAction);
-
             placeButton.StartCoolDown();
             var placed= Trapper.Trap.GenerateTrap(buttonVariation[buttonIndex].Item1, pos!.Value, myRole.MyPlayer.PlayerId);
+            Trapper.RpcPlaceTrap.Invoke(new ValueTuple<int, int, global::Virial.Compat.Vector2>(placed.ObjectId, buttonVariation[buttonIndex].Item1, pos.Value));
+            Trapper.RpcSyncCost.Invoke(new ValueTuple<int, int>(myRole.AbilityId, myRole.LeftCost - buttonVariation[buttonIndex].Item2));
             if (!PatchManager.PlaceTrapNoMeetingStart)
             {
+                PublishTraps(myRole.AbilityId);
                 //localTraps.Add(lTrap);
             }
-            else
+            /*else
             {
-                Trapper.RpcPlaceTrap.Invoke(new ValueTuple<int, int, global::Virial.Compat.Vector2>(placed.ObjectId, buttonVariation[buttonIndex].Item1, pos.Value));
-                Trapper.RpcSyncCost.Invoke(new ValueTuple<int, int>(myRole.AbilityId, myRole.LeftCost - buttonVariation[buttonIndex].Item2));
+
                 /*var Trap=NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
                 Trap?.SetAsOwner();
                 NebulaSyncObject.LocalDestroy(lTrap.ObjectId);
                 if (Trap?.TypeId is CommTrapId or KillTrapId)
                 {
                     specialTraps?.Add(Trap!);
-                }*/
-            }
+                }
+            }*/
             button.UpdateUsesIcon(myRole.LeftCost.ToString());
             GameStatsEntry placeStats = Trapper.GetPlaceStats(isEvil, buttonVariation[buttonIndex].Item1);
             if (placeStats!=null)
@@ -96,18 +97,42 @@ public static class TrapperSystem
         }, null, null, "mobile.switch");
     }
 
-    public static void OnMeetingStart(List<Trapper.Trap> localTraps, List<Trapper.Trap>? specialTraps)
+    /*public static void OnMeetingStart(List<Trapper.Trap> localTraps, List<Trapper.Trap>? specialTraps)
     {
         foreach (var lTrap in localTraps)
         {
             var gTrap = NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
-            gTrap?.();
+            gTrap?.SetAmOwner();
             NebulaSyncObject.LocalDestroy(lTrap.ObjectId);
             if (gTrap?.TypeId is KillTrapId or CommTrapId) specialTraps?.Add(gTrap!);
         }
         localTraps.Clear();
+    }*/
+    public static void PublishTraps(int abilityId)
+    {
+        int[] ids = (from t in GetTraps(abilityId)
+                     where !t.Published
+                     select t.ObjectId).ToArray<int>();
+        if (ids.Length != 0)
+        {
+            Trapper.RpcPublishTraps.Invoke(ids);
+        }
     }
-
+    public static IEnumerable<Trapper.Trap> GetTraps(int abilityId)
+    {
+        return NebulaSyncObject.GetObjects<Trapper.Trap>("TrapGlobal").Where<Trapper.Trap>(delegate (Trapper.Trap t)
+        {
+            int? ownerAbilityId = t.OwnerAbilityId;
+            int abilityId2 = abilityId;
+            return (ownerAbilityId.GetValueOrDefault() == abilityId2) & (ownerAbilityId != null);
+        });
+    }
+    public static IEnumerable<Trapper.Trap> GetActiveTraps(int abilityId, int typeId)
+    {
+        return from t in GetTraps(abilityId)
+               where t.Published && !t.IsUsed && t.TypeId == typeId
+               select t;
+    }
     public static void OnInactivated(List<Trapper.Trap> localTraps, List<Trapper.Trap>? specialTraps)
     {
         foreach (var lTrap in localTraps) NebulaSyncObject.LocalDestroy(lTrap.ObjectId);

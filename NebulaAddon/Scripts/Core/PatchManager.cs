@@ -189,12 +189,12 @@ public class PatchManager
             harmony.Patch(typeof(Jackal.Instance).GetMethod("get_RoleArgumentsForSidekick"), null, new HarmonyMethod(typeof(PatchManager).GetMethod("JackalArgumentsForSidekick")));
             string released = typeof(IGameOperator).FullName + ".OnReleased";
             PDebug.Log(8);
-            harmony.Patch(typeof(Trapper.NiceAbility).GetConstructor(new Type[] { typeof(GamePlayer), typeof(bool), typeof(int) }), null, new HarmonyMethod(typeof(PatchManager).GetMethod("NiceTrapperActivate")));
-            harmony.Patch(typeof(Trapper.EvilAbility).GetConstructor(new Type[] { typeof(GamePlayer), typeof(bool), typeof(int) }), null, new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperActivate")));
+            harmony.Patch(typeof(Trapper.NiceAbility).GetConstructor(new Type[] { typeof(GamePlayer), typeof(bool), typeof(int),typeof(int?)}), null, new HarmonyMethod(typeof(PatchManager).GetMethod("NiceTrapperActivate")));
+            harmony.Patch(typeof(Trapper.EvilAbility).GetConstructor(new Type[] { typeof(GamePlayer), typeof(bool), typeof(int),typeof(int?)}), null, new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperActivate")));
             harmony.Patch(typeof(Trapper.NiceAbility).GetPrivateMethodInfoType("OnMeetingStart"), new HarmonyMethod(typeof(PatchManager).GetMethod("NiceTrapperMeetingStart")));
             harmony.Patch(typeof(Trapper.EvilAbility).GetPrivateMethodInfoType("OnMeetingStart"), new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperMeetingStart")));
-            harmony.Patch(typeof(Trapper.NiceAbility).GetPrivateMethodInfoType(released), new HarmonyMethod(typeof(PatchManager).GetMethod("NiceTrapperReleased")));
-            harmony.Patch(typeof(Trapper.EvilAbility).GetPrivateMethodInfoType(released), new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperReleased")));
+            //harmony.Patch(typeof(Trapper.NiceAbility).GetPrivateMethodInfoType(released), new HarmonyMethod(typeof(PatchManager).GetMethod("NiceTrapperReleased")));
+            //harmony.Patch(typeof(Trapper.EvilAbility).GetPrivateMethodInfoType(released), new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperReleased")));
             harmony.Patch(typeof(Trapper.EvilAbility).GetPrivateMethodInfoType("LocalUpdate"), new HarmonyMethod(typeof(PatchManager).GetMethod("EvilTrapperUpdate")));
             harmony.Patch(typeof(Trapper.Trap).GetPrivateMethodInfoType("Update"), new HarmonyMethod(typeof(PatchManager).GetMethod("TrapUpdate")));
             harmony.Patch(typeof(PolusData).GetMethod("get_SabotageTypes", AccessTools.all), null, new HarmonyMethod(typeof(PatchManager).GetMethod("SabotageTypesFix")));
@@ -2820,7 +2820,7 @@ public class PatchManager
         {
             return true;
         }
-        if (__instance.TypeId < 2 && __instance.Color.A >= 1f)
+        if (__instance.TypeId < 2 && __instance.Published)
         {
             //加減速トラップはそれぞれで処理する
 
@@ -2868,32 +2868,49 @@ public class PatchManager
             EvilTrapperKillCD -= Time.deltaTime;
             return false;
         }
-        if (MeetingHud.Instance || ExileController.Instance)
+        if (MeetingHud.Instance.AsBoolFast() || ExileController.Instance.AsBoolFast())
         {
             return false;
         }
-        __instance.killTraps.RemoveAll((killTrap) =>
+        foreach (Trapper.Trap killTrap in TrapperSystem.GetActiveTraps(__instance.AbilityId, 3).ToArray<Trapper.Trap>())
         {
-            foreach (var p in NebulaGameManager.Instance!.AllPlayerInfo)
+            foreach (Player p in NebulaGameManager.Instance.AllPlayerInfo)
             {
-                if (p.AmOwner) continue;
-                if (p.IsDead || p.VanillaPlayer.Data.Role.IsImpostor) continue;
-                if (p.Position.Distance(killTrap.Position) < Trapper.KillTrapSizeOption * 0.35f)
+                if (!p.AmOwner && !p.IsDead && __instance.MyPlayer.CanKill(p) && p.Position.Distance(killTrap.Position) < Trapper.KillTrapSizeOption * 0.35f)
                 {
-                    using (RPCRouter.CreateSection("TrapKill"))
+                    using (RPCRouter.CreateSection("TrapKill", false))
                     {
                         __instance.MyPlayer.MurderPlayer(p, PlayerState.Trapped, EventDetail.Trap, KillParameter.RemoteKill, KillCondition.TargetAlive);
                         Trapper.RpcTrapKill.Invoke(killTrap.ObjectId);
                         __instance.GetPrivateField<AchievementToken<int>>("acTokenChallenge")!.Value++;
+                        Trapper.StatsEvilKillTrap.Progress(1);
+                        return false;
                     }
-                    return true;
                 }
             }
-            return false;
-        });
+            /*__instance.killTraps.RemoveAll((killTrap) =>
+            {
+                foreach (var p in NebulaGameManager.Instance!.AllPlayerInfo)
+                {
+                    if (p.AmOwner) continue;
+                    if (p.IsDead || p.VanillaPlayer.Data.Role.IsImpostor) continue;
+                    if (p.Position.Distance(killTrap.Position) < Trapper.KillTrapSizeOption * 0.35f)
+                    {
+                        using (RPCRouter.CreateSection("TrapKill"))
+                        {
+                            __instance.MyPlayer.MurderPlayer(p, PlayerState.Trapped, EventDetail.Trap, KillParameter.RemoteKill, KillCondition.TargetAlive);
+                            Trapper.RpcTrapKill.Invoke(killTrap.ObjectId);
+                            __instance.GetPrivateField<AchievementToken<int>>("acTokenChallenge")!.Value++;
+                        }
+                        return true;
+                    }
+                }
+                return false;
+            });*/
+        }
         return false;
     }
-    public static bool NiceTrapperReleased(Trapper.NiceAbility __instance)
+    /*public static bool NiceTrapperReleased(Trapper.NiceAbility __instance)
     {
         if (__instance.AmOwner)
         {
@@ -2908,19 +2925,26 @@ public class PatchManager
             TrapperSystem.OnInactivated(__instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("killTraps"));
         }
         return false;
-    }
+    }*/
     public static bool EvilTrapperMeetingStart(Trapper.EvilAbility __instance)
     {
-        TrapperSystem.OnMeetingStart(__instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("killTraps"));
+        if (__instance.AmOwner)
+        {
+            TrapperSystem.PublishTraps(__instance.AbilityId);
+        }
+        //TrapperSystem.OnMeetingStart(__instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("killTraps"));
         return false;
     }
     public static bool NiceTrapperMeetingStart(Trapper.NiceAbility __instance)
     {
-        TrapperSystem.OnMeetingStart(__instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("commTraps"));
-        __instance.GetPrivateField<AchievementToken<ValueTuple<bool, int>>>("acTokenChallenge").Value.Item2 = 0;
+        if (__instance.AmOwner)
+        {
+            TrapperSystem.PublishTraps(__instance.AbilityId);
+            __instance.GetPrivateField<AchievementToken<ValueTuple<bool, int>>>("acTokenChallenge").Value.Item2 = 0;
+        }
         return false;
     }
-    public static void NiceTrapperActivate(Trapper.NiceAbility __instance, GamePlayer player, bool isUsurped, int leftCost)
+    public static void NiceTrapperActivate(Trapper.NiceAbility __instance, GamePlayer player, bool isUsurped, int leftCost, int? abilityId)
     {
         if (player.AmOwner)
         {
