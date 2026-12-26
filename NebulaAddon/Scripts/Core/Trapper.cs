@@ -25,16 +25,16 @@ public static class TrapperSystem
     private const int DecelTrapId = 1;
     private const int CommTrapId = 2;
     private const int KillTrapId = 3;
-    public static void OnActivated(IUsurpableAbility myRole, bool isEvil, (int id,int cost)[] buttonVariation, List<Trapper.Trap> localTraps,List<Trapper.Trap>? specialTraps, int leftCost)
+    public static void OnActivated(Trapper.ITrapperAbility myRole, bool isEvil,  ValueTuple<int, int>[] buttonVariation)
     {
         Vector2? pos = null;
         int buttonIndex = 0;
         var placeButton = NebulaAPI.Modules.EffectButton(myRole, myRole.MyPlayer, Virial.Compat.VirtualKeyInput.Ability, "trapper.place",
-            Trapper.PlaceCoolDownOption, Trapper.PlaceDurationOption, "place", buttonSprites[buttonVariation[0].id]!, 
-            _ => leftCost >= buttonVariation[buttonIndex].cost, _ => leftCost > 0).SetAsUsurpableButton(myRole);
+            Trapper.PlaceCoolDownOption, Trapper.PlaceDurationOption, "place", buttonSprites[buttonVariation[0].Item1]!, 
+            _ => myRole.LeftCost >= buttonVariation[buttonIndex].Item2, _ => myRole.LeftCost> 0).SetAsUsurpableButton(myRole);
         placeButton.BindSubKey(Virial.Compat.VirtualKeyInput.AidAction, "trapper.switch", true);
         int iconVariation = isEvil ? 0 : 3;
-        placeButton.ShowUsesIcon(iconVariation, leftCost.ToString());
+        placeButton.ShowUsesIcon(iconVariation, myRole.LeftCost.ToString());
         placeButton.OnEffectStart = (button) =>
         {
             float duration = Trapper.PlaceDurationOption;
@@ -48,49 +48,60 @@ public static class TrapperSystem
             NebulaGameManager.Instance?.RpcDoGameAction(myRole.MyPlayer, myRole.MyPlayer.Position, myRole.MyPlayer.IsImpostor ? Trapper.EvilTrapPlacementAction : Trapper.NiceTrapPlacementAction);
 
             placeButton.StartCoolDown();
-            var lTrap = Trapper.Trap.GenerateTrap(buttonVariation[buttonIndex].id, pos!.Value);
+            var placed= Trapper.Trap.GenerateTrap(buttonVariation[buttonIndex].Item1, pos!.Value, myRole.MyPlayer.PlayerId);
             if (!PatchManager.PlaceTrapNoMeetingStart)
             {
-                localTraps.Add(lTrap);
+                //localTraps.Add(lTrap);
             }
             else
             {
-                var Trap=NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyGlobalTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
+                Trapper.RpcPlaceTrap.Invoke(new ValueTuple<int, int, global::Virial.Compat.Vector2>(placed.ObjectId, buttonVariation[buttonIndex].Item1, pos.Value));
+                Trapper.RpcSyncCost.Invoke(new ValueTuple<int, int>(myRole.AbilityId, myRole.LeftCost - buttonVariation[buttonIndex].Item2));
+                /*var Trap=NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
                 Trap?.SetAsOwner();
                 NebulaSyncObject.LocalDestroy(lTrap.ObjectId);
                 if (Trap?.TypeId is CommTrapId or KillTrapId)
                 {
                     specialTraps?.Add(Trap!);
-                }
+                }*/
             }
-            leftCost -= buttonVariation[buttonIndex].cost;
-            button.UpdateUsesIcon(leftCost.ToString());
+            button.UpdateUsesIcon(myRole.LeftCost.ToString());
+            GameStatsEntry placeStats = Trapper.GetPlaceStats(isEvil, buttonVariation[buttonIndex].Item1);
+            if (placeStats!=null)
+            {
+                placeStats.Progress();
+            }
+            //leftCost -= buttonVariation[buttonIndex].cost;
+            //button.UpdateUsesIcon(leftCost.ToString());
 
             if (Trapper.KillTrapSoundDistanceOption > 0f)
             {
-                if (buttonVariation[buttonIndex].id == KillTrapId) NebulaAsset.RpcPlaySE.Invoke((NebulaAudioClip.TrapperKillTrap, AmongUsLLImpl.LocalPlayer.transform.position, Trapper.KillTrapSoundDistanceOption * 0.6f, Trapper.KillTrapSoundDistanceOption));
+                if (buttonVariation[buttonIndex].Item1 == KillTrapId) NebulaAsset.RpcPlaySE.Invoke((NebulaAudioClip.TrapperKillTrap,GamePlayer.LocalPlayer.Position, Trapper.KillTrapSoundDistanceOption * 0.6f, Trapper.KillTrapSoundDistanceOption));
             }
 
-            if (isEvil && buttonVariation[buttonIndex].id == DecelTrapId)
+            if (isEvil && buttonVariation[buttonIndex].Item1 == DecelTrapId)
                 new StaticAchievementToken("evilTrapper.common1");
-            if (!isEvil && buttonVariation[buttonIndex].id == AccelTrapId)
+            if (!isEvil && buttonVariation[buttonIndex].Item1 == AccelTrapId)
                 new StaticAchievementToken("niceTrapper.common1");
 
         };
-        placeButton.OnSubAction = (button) =>
+        ButtonEffect.SetAidAction(placeButton, myRole, myRole, myRole.MyPlayer, delegate
         {
-            if (button.IsInEffect) return;
+            if (placeButton.IsInEffect)
+            {
+                return;
+            }
             buttonIndex = (buttonIndex + 1) % buttonVariation.Length;
-            placeButton.SetImage(buttonSprites[buttonVariation[buttonIndex].id]!);
-        };
+            placeButton.SetImage(buttonSprites[buttonVariation[buttonIndex].Item1]);
+        }, null, null, "mobile.switch");
     }
 
     public static void OnMeetingStart(List<Trapper.Trap> localTraps, List<Trapper.Trap>? specialTraps)
     {
         foreach (var lTrap in localTraps)
         {
-            var gTrap = NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyGlobalTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
-            gTrap?.SetAsOwner();
+            var gTrap = NebulaSyncObject.RpcInstantiate(Trapper.Trap.MyTag, [lTrap.TypeId, lTrap.Position.x, lTrap.Position.y])?.SyncObject as Trapper.Trap;
+            gTrap?.();
             NebulaSyncObject.LocalDestroy(lTrap.ObjectId);
             if (gTrap?.TypeId is KillTrapId or CommTrapId) specialTraps?.Add(gTrap!);
         }

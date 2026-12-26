@@ -1607,12 +1607,12 @@ public class PatchManager
     }
     public static bool ModKillPatch(GamePlayer __instance, IPlayerlike player, CommunicableTextTag playerState, CommunicableTextTag eventDetail, ref KillParameter killParams, KillCondition killCondition, Action<KillResult> callBack)
     {
-        var syncs = NebulaSyncObject.GetObjects<Nightmare.NightmareSeed>(Nightmare.disposableNightSeedOption ? Nightmare.NightmareSeed.MyTempTag : Nightmare.NightmareSeed.MyTag);
+        var syncs = NebulaSyncObject.GetObjects<Nightmare.NightmareSeed>(Nightmare.disposableNightSeedOption ? Nightmare.NightmareSeed.MyTag : Nightmare.NightmareSeed.MyTag);
         if (syncs.Any(obj =>
         {
             if (player.Position.Distance(obj.Position) < Nightmare.darknessSizeOption * 1.54f)
             {
-                if (obj.ActualOwner.TryGetAbility<Nightmare.Ability>(out var ability))
+                if (obj.Owner.TryGetAbility<Nightmare.Ability>(out var ability))
                 {
                     return ability.EffectIsActive;
                 }
@@ -2302,12 +2302,12 @@ public class PatchManager
             {
                 if (ev.Player.AmOwner)
                 {
-                    var syncs = NebulaSyncObject.GetObjects<Nightmare.NightmareSeed>(Nightmare.disposableNightSeedOption ? Nightmare.NightmareSeed.MyTempTag : Nightmare.NightmareSeed.MyTag);
+                    var syncs = NebulaSyncObject.GetObjects<Nightmare.NightmareSeed>(Nightmare.disposableNightSeedOption ? Nightmare.NightmareSeed.MyTag : Nightmare.NightmareSeed.MyTag);
                     if (syncs.Any(obj =>
                     {
                         if (ev.Player.Position.Distance(obj.Position) < Nightmare.darknessSizeOption * 1.54f)
                         {
-                            if (obj.ActualOwner.TryGetAbility<Nightmare.Ability>(out var ability))
+                            if (obj.Owner.TryGetAbility<Nightmare.Ability>(out var ability))
                             {
                                 return ability.EffectIsActive;
                             }
@@ -2942,7 +2942,7 @@ public class PatchManager
             new ValueTuple<int, int>(0, AccelTrapCost),
             new ValueTuple<int, int>(1, DecelTrapCost),
             new ValueTuple<int, int>(2, Trapper.CostOfCommTrapOption)
-            }, __instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("commTraps"), leftCost);
+            });
             });
         }
     }
@@ -2968,7 +2968,7 @@ public class PatchManager
             new ValueTuple<int, int>(0, AccelTrapCost),
             new ValueTuple<int, int>(1, DecelTrapCost),
             new ValueTuple<int, int>(3, Trapper.CostOfKillTrapOption)
-            }, __instance.GetPrivateField<List<Trapper.Trap>>("localTraps"), __instance.GetPrivateField<List<Trapper.Trap>>("killTraps"), leftCost);
+            });
             });
         }
     }
@@ -7327,7 +7327,7 @@ public class PatchManager
             FixExileTextEvent ev = GameOperatorManager.Instance.Run<FixExileTextEvent>(new FixExileTextEvent(MeetingHudExtension.ExiledAllModCache), false, true);
             var texts = ev.GetTexts();
             var exileText = ev.GetExileText();
-            if (string.IsNullOrEmpty(exileText))
+            if (!string.IsNullOrEmpty(exileText))
             {
                 ExileController.Instance.completeString =exileText;
             }
